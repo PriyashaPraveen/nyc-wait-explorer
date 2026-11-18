@@ -1,6 +1,7 @@
 """Offline publishing checks; never execute the configured build/run commands."""
 
 import copy
+from fnmatch import fnmatchcase
 from pathlib import Path
 import shlex
 import tomllib
@@ -10,6 +11,70 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 ARTIFACT = ROOT / "artifacts/nyc-wait-explorer"
 CONFIG = ARTIFACT / ".replit-artifact/artifact.toml"
+REQUIRED_RELEASE_FILES = (
+    "app.py", "ride_data.py", "ride_pages.py", "ride_charts.py", "requirements.txt",
+)
+RAW_RELEASE_FIXTURES = (
+    "generated-artifacts/raw/trips.parquet",
+    "generated-artifacts/raw/2025/01/trips.parquet",
+    "generated-artifacts/raw/README.txt",
+)
+
+
+def release_excludes(ignore_text, path):
+    """Evaluate the project's supported Dockerignore-style rules, offline.
+
+    Paths are relative to the package root, not the artifact directory. Match
+    directory ancestors as well as files, and apply rules in order (last wins).
+    This deliberately isn't a full publishing engine: unfamiliar syntax fails
+    closed so extending .replitignore requires extending these fixtures too.
+    """
+    def matches(pattern, parts):
+        if not pattern:
+            return not parts
+        if pattern[0] == "**":
+            return (matches(pattern[1:], parts)
+                    or bool(parts) and matches(pattern, parts[1:]))
+        return (bool(parts) and fnmatchcase(parts[0], pattern[0])
+                and matches(pattern[1:], parts[1:]))
+
+    parts = tuple(path.split("/"))
+    excluded = False
+    for line_number, line in enumerate(ignore_text.splitlines(), 1):
+        rule = line.strip()
+        if not rule or rule.startswith("#"):
+            continue
+        negated = rule.startswith("!")
+        rule = rule[1:] if negated else rule
+        rule = rule.strip("/")
+        pattern = tuple(rule.split("/"))
+        if (not rule or any(char in rule for char in "\\[]!#")
+                or any(part in ("", ".", "..") for part in pattern)
+                or any("**" in part and part != "**" for part in pattern)):
+            raise AssertionError(
+                f"Unsupported .replitignore syntax on line {line_number}: {line!r}; "
+                "extend the offline packaging check before changing this rule"
+            )
+        if any(matches(pattern, parts[:end]) for end in range(1, len(parts) + 1)):
+            excluded = not negated
+    return excluded
+
+
+def check_release_contents(ignore_text):
+    """Check inclusion policy without scanning caches or creating an archive."""
+    missing = [name for name in REQUIRED_RELEASE_FILES
+               if release_excludes(ignore_text, name)]
+    if missing:
+        raise AssertionError(
+            ".replitignore excludes required release files: " + ", ".join(missing)
+        )
+    included_raw = [name for name in RAW_RELEASE_FIXTURES
+                    if not release_excludes(ignore_text, name)]
+    if included_raw:
+        raise AssertionError(
+            ".replitignore must exclude generated-artifacts/raw/ and all its "
+            "contents; included fixture paths: " + ", ".join(included_raw)
+        )
 
 
 def command_args(command):
@@ -135,6 +200,74 @@ class ArtifactPathTests(unittest.TestCase):
     def test_rejects_shell_side_effects(self):
         with self.assertRaises(AssertionError):
             command_args("pip install -r requirements.txt && echo unsafe")
+
+
+class ReleasePackageTests(unittest.TestCase):
+    def test_required_sources_exist_and_survive_publishing_exclusions(self):
+        for name in REQUIRED_RELEASE_FILES:
+            with self.subTest(file=name):
+                self.assertTrue((ROOT / name).is_file(),
+                                f"Missing required release file: {name}")
+        check_release_contents((ROOT / ".replitignore").read_text(encoding="utf-8"))
+
+    def test_rejects_exclusion_of_each_required_file(self):
+        for name in REQUIRED_RELEASE_FILES:
+            with self.subTest(file=name), self.assertRaisesRegex(
+                AssertionError, "excludes required release files"
+            ):
+                check_release_contents(f"/generated-artifacts/raw/\n/{name}\n")
+
+    def test_rejects_broad_source_exclusions(self):
+        for rule in ("*.py", "**/*.py", "ride_*.py", "*", "**", "*.txt"):
+            with self.subTest(rule=rule), self.assertRaisesRegex(
+                AssertionError, "excludes required release files"
+            ):
+                check_release_contents(f"/generated-artifacts/raw/\n{rule}\n")
+
+    def test_rejects_missing_partial_or_negated_raw_exclusions(self):
+        for rules in (
+            "", "# /generated-artifacts/raw/\n",
+            "/generated-artifacts/raw/*.parquet",
+            "/generated-artifacts/raw/\n!generated-artifacts/raw/2025/01/trips.parquet",
+        ):
+            with self.subTest(rules=rules), self.assertRaisesRegex(
+                AssertionError, "must exclude generated-artifacts/raw/"
+            ):
+                check_release_contents(rules)
+
+    def test_supports_comments_whitespace_and_ordered_negation(self):
+        check_release_contents(
+            "  # Exclude local data, not runtime sources\n\n"
+            " *.py \n*.txt\n"
+            + "\n".join(f"!/{name}" for name in REQUIRED_RELEASE_FILES)
+            + "\n /generated-artifacts/raw/ \n"
+        )
+        with self.assertRaisesRegex(AssertionError, "app.py"):
+            check_release_contents(
+                "/generated-artifacts/raw/\n*.py\n!app.py\napp.py\n"
+            )
+
+    def test_directory_boundaries_and_glob_matching(self):
+        cases = (
+            ("/generated-artifacts/raw/", "generated-artifacts/raw/a/b.parquet", True),
+            ("/generated-artifacts/raw/", "generated-artifacts/rawish/a.parquet", False),
+            ("/generated-artifacts/raw/", "other/generated-artifacts/raw/a", False),
+            ("*.py", "nested/app.py", False),
+            ("**/*.py", "nested/app.py", True),
+            ("ride_????.py", "ride_data.py", True),
+            ("__pycache__/", "__pycache__/app.pyc", True),
+            ("*.pyc", "app.pyc", True),
+        )
+        for rules, path, expected in cases:
+            with self.subTest(rules=rules, path=path):
+                self.assertEqual(release_excludes(rules, path), expected)
+
+    def test_unmodeled_ignore_syntax_fails_explicitly(self):
+        for rule in ("[ar]*.py", r"\!app.py", "!", "foo/**bar", "a/../app.py"):
+            with self.subTest(rule=rule), self.assertRaisesRegex(
+                AssertionError, "Unsupported .replitignore syntax"
+            ):
+                check_release_contents(f"/generated-artifacts/raw/\n{rule}\n")
 
 
 if __name__ == "__main__":

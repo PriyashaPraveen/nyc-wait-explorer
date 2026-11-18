@@ -52,6 +52,16 @@ target against the Python version in `.replit`. It does not install packages,
 start Streamlit, download data, or publish. Negative cases also verify that
 swapped working-directory paths and unsafe installation settings are rejected.
 
+The same command checks `.replitignore` against the five required release files:
+`app.py`, `ride_data.py`, `ride_pages.py`, `ride_charts.py`, and `requirements.txt`.
+Each must exist and remain included, while representative files directly inside
+and nested under `generated-artifacts/raw/` must remain excluded. Offline fixtures
+cover accidental broad exclusions, rule ordering, negation, and directory
+boundaries. The lightweight rule matcher supports the ignore syntax used here
+(including `*`, `?`, and whole-directory `**` patterns); unfamiliar syntax fails
+explicitly rather than silently passing. This checks packaging policy, not an
+actual published image, and never scans or opens the raw-data directory.
+
 ### Offline Python runtime smoke check
 
 Run this separately with the same project `python` used to launch Streamlit:
