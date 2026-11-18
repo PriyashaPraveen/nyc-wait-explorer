@@ -17,6 +17,20 @@ port is supplied automatically. No account, API key, or database is required.
 The Python app is the running product; the unused TypeScript files in the
 artifact directory are scaffolding, not a separate implementation.
 
+### Publishing configuration regression check
+
+Run from the project root (Python 3.11+, no extra test dependencies):
+
+```sh
+python -m unittest discover -s tests -p 'test_artifact_paths.py' -v
+```
+
+This reads the actual artifact TOML and checks production paths from the project
+root, Preview paths from the artifact directory, and pip's project-local install
+target against the Python version in `.replit`. It does not install packages,
+start Streamlit, download data, or publish. Negative cases also verify that
+swapped working-directory paths and unsafe installation settings are rejected.
+
 ### First run and caching
 
 The app downloads the full monthly Parquet file and zone CSV. Allow several
