@@ -12,11 +12,11 @@ paths = ["/"]
 localPort = 23964
 
 [services.development]
-run = "python -m streamlit run ../../app.py --server.address 0.0.0.0 --server.port $PORT --server.headless true --browser.gatherUsageStats false"
+run = "python -m streamlit run ../../app.py --server.address 0.0.0.0 --server.port $PORT --server.headless true --browser.gatherUsageStats false --server.fileWatcherType poll --server.folderWatchBlacklist '**/generated-artifacts' --server.folderWatchBlacklist '**/node_modules' --server.folderWatchBlacklist '**/.pythonlibs' --server.folderWatchBlacklist '**/__pycache__' --server.folderWatchBlacklist '**/artifacts' --server.folderWatchBlacklist '**/lib' --server.folderWatchBlacklist '**/scripts' --server.folderWatchBlacklist '**/tests' --server.folderWatchBlacklist '**/dist'"
 
 [services.production]
 build = ["sh", "-c", "PIP_USER=0 python -m pip install --target .pythonlibs/lib/python3.11/site-packages -r requirements.txt"]
-run = "python -m streamlit run app.py --server.address 0.0.0.0 --server.port $PORT --server.headless true --browser.gatherUsageStats false"
+run = "python -m streamlit run app.py --server.address 0.0.0.0 --server.port $PORT --server.headless true --browser.gatherUsageStats false --server.fileWatcherType none"
 
 [services.env]
 PORT = "23964"

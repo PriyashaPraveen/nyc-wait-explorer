@@ -68,6 +68,9 @@ class ArtifactPathTests(unittest.TestCase):
 
     def check_build(self, command):
         args = command_args(command)
+        # The existing publishing command overrides pip's inherited user setting.
+        if args[0] == "PIP_USER=0":
+            args = args[1:]
         if args[:3] == ["python", "-m", "pip"]:
             args = args[3:]
         else:

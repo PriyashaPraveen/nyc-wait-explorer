@@ -17,6 +17,27 @@ port is supplied automatically. No account, API key, or database is required.
 The Python app is the running product; the unused TypeScript files in the
 artifact directory are scaffolding, not a separate implementation.
 
+### Background file watching
+
+The managed Preview command uses Streamlit's polling watcher for the app and
+its imported Python source files. It excludes generated data, Python and Node
+dependencies, bytecode caches, and unrelated workspace scaffolding. Streamlit's
+event-based watcher recursively watches the parent directory even for a single
+source file; folder exclusions alone do not prevent that recursive inotify load.
+Polling avoids it while preserving source-change detection in Preview.
+
+The production command disables file watching entirely: deployed code does not
+need hot reload. Neither setting changes data loading, caching, or the analysis.
+These options are startup flags in the artifact configuration, not `st.set_option`
+calls in `app.py`, so they apply before any watcher starts and work from both
+Preview's artifact directory and production's project root.
+
+To check the watcher configuration with the installed Streamlit version:
+
+```sh
+python -m unittest discover -s tests -p 'test_streamlit_watching.py' -v
+```
+
 ### Publishing configuration regression check
 
 Run from the project root (Python 3.11+, no extra test dependencies):
