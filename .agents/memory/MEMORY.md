@@ -1,0 +1,1 @@
+- [Publishing working directory](publishing-working-directory.md) — Preview runs in the artifact directory, but production commands run at the project root.
