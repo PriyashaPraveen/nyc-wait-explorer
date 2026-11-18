@@ -52,6 +52,31 @@ target against the Python version in `.replit`. It does not install packages,
 start Streamlit, download data, or publish. Negative cases also verify that
 swapped working-directory paths and unsafe installation settings are rejected.
 
+### Offline Python runtime smoke check
+
+Run this separately with the same project `python` used to launch Streamlit:
+
+```sh
+python -m unittest discover -s tests -p 'test_runtime_imports.py' -v
+```
+
+Unlike the publishing configuration check, this imports the installed Streamlit,
+pandas, NumPy, PyArrow (including compute and Parquet), Plotly, requests, and
+filelock packages. It also imports the safe local modules `ride_data`,
+`ride_charts`, and `ride_pages`, but never runs `app.py` or calls data preparation.
+Each import group runs in a fresh subprocess using `sys.executable`, the inherited
+project library paths, and a 45-second timeout. Successful imports report their
+versions where available; failures report the module, interpreter, exit code,
+and original error, including missing-package and binary-compatibility errors.
+The command exits nonzero on failure and continues checking the other groups.
+
+The check blocks network/server access and dataset-cache file access, disables
+bytecode writes, and does not install packages, read/download TLC data, start
+Streamlit, or publish. It needs only the standard library as its test runner,
+so missing app dependencies are reported as test failures rather than preventing
+test discovery. It verifies importability, not chart rendering or full runtime
+API/version compatibility.
+
 ### First run and caching
 
 The app downloads the full monthly Parquet file and zone CSV. Allow several
