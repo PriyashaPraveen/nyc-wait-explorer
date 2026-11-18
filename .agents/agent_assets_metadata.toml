@@ -1,0 +1,24 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "3261dFWdSSb7vbnVjX1kc"
+uri = "file://artifacts/nyc-wait-project-video/public/audio/bg_music.mp3"
+type = "audio"
+title = "background music"
+description = "Generated music: Minimal thoughtful electronic instrumental scoring a data-journalism explainer video. Soft analog synth pulse, muted plucks, warm bass, light brushed drums, 100 BPM. Patient intro, c…"
+logical_id = "de007445-df9d-4dbc-b922-18ea87976043"
+
+[[outputs]]
+id = "YEUiPideOFjPnV9rovyu_"
+uri = "file://generated-artifacts/exports/nyc-wait-explorer-source.zip"
+type = "unspecified"
+title = "NYC Wait Explorer — Source Code"
+description = "ZIP containing the Python Streamlit app, README, requirements, tests, project configuration, and current animation source. Excludes installed dependencies, downloaded trip data, private workspace files, and secrets."
+logical_id = "f1ecef22-e1d3-427f-b99d-a8679ce8111a"
+content_hash = "sha256:9b493f435e7d3e54a7a7ac8785f0f8c5efa8f3232dd2b26beb3ecd6861a88326"
+size = 931410
+mtime_ms = 1795044247814
+storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:1fd2d05a-4af4-4168-aae2-82ddcf2a03a8/f1ecef22-e1d3-427f-b99d-a8679ce8111a/816d1d55-8ac3-4496-b639-9a8f7111c248"
+storage_version_token = "1795044256420574"
+content_type = "application/octet-stream"

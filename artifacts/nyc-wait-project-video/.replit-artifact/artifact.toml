@@ -1,0 +1,29 @@
+kind = "video"
+videoAspectRatio = "16:9"
+previewPath = "/project-video/"
+title = "NYC Wait Explorer — Project Overview"
+description = "An animated overview of the NYC Ride-Hail Wait Time Explorer, real completed-trip findings, six analysis pages, and the scheduled-ride nudge recommendation with explicit proxy limitations."
+version = "1.0.0"
+id = "artifacts/nyc-wait-project-video"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/project-video/" ]
+localPort = 21006
+
+[services.development]
+run = "pnpm --filter @workspace/nyc-wait-project-video run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/nyc-wait-project-video", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/nyc-wait-project-video/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "21006"
+BASE_PATH = "/project-video/"
