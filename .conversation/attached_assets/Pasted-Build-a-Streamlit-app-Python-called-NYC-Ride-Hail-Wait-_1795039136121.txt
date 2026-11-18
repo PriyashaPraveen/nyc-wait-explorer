@@ -1,0 +1,25 @@
+Build a Streamlit app (Python) called "NYC Ride-Hail Wait Time Explorer" for a PM case study on where Uber loses riders to long waits in NYC.
+
+DATA
+- Download one month of NYC TLC High Volume FHV trip data (parquet) from:
+  https://d37ci6vzurychx.cloudfront.net/trip-data/fhvhv_tripdata_2025-01.parquet
+- Zone names from: https://d37ci6vzurychx.cloudfront.net/misc/taxi_zone_lookup.csv
+- Read only these columns with pyarrow: hvfhs_license_num, request_datetime, on_scene_datetime, pickup_datetime, PULocationID, DOLocationID, trip_miles, base_passenger_fare
+- Keep Uber only (hvfhs_license_num == 'HV0003'), drop rows with null on_scene_datetime, then randomly sample 1,000,000 rows. Cache the cleaned data to a local parquet file so the app loads fast.
+- Derived fields: rider_wait_min = on_scene_datetime - request_datetime (minutes); pickup_delay_min = pickup_datetime - on_scene_datetime; hour; day_of_week; borough and zone name via lookup; is_airport (JFK, LaGuardia, Newark zones); is_weekend_night (Fri/Sat 8pm-4am). Filter out rider_wait_min < 0 or > 60.
+
+IMPORTANT FRAMING
+- The data contains only completed trips, so there are no cancellations. Treat long rider wait as a PROXY for cancellation risk and say this clearly on the Overview page.
+
+PAGES (sidebar navigation)
+1. Overview: KPI cards (trips analyzed, median wait, % of trips with wait > 8 min, avg fare), a wait-time distribution histogram, and a short "proxy limitations" note.
+2. Hotspots: heatmap of median wait by hour (x) vs day of week (y), with a borough filter. Below it, a table of the top 15 worst pickup zones by % of trips with wait > 8 min (min 2,000 trips per zone).
+3. Segments: bar charts comparing % of trips with wait > 8 min for airport vs non-airport, borough, weekday vs weekend night, and short vs long trips (trip_miles buckets).
+4. Rider friction: median pickup_delay_min (driver arrival to actual pickup) by hour and borough, showing where riders keep drivers waiting.
+5. Opportunity sizing: sliders for (a) wait threshold in minutes, (b) assumed % of riders who would cancel above that threshold, (c) assumed % of those recoverable by the fix. Output: trips affected, estimated lost completions, estimated revenue at risk using avg fare. Label all three sliders as assumptions.
+6. Recommendation: a static page with sections: Problem, Key finding (pull 2-3 live numbers from the data), Recommended lever (a scheduled-ride nudge shown when predicted wait is high in the worst zone/hour windows), Why not the alternatives (wait guarantee, driver incentives), Primary metric, Guardrails, Experiment design (geo-based test, since rider-level tests suffer marketplace spillover).
+
+STYLE
+- Plotly for charts, clean layout, wide mode, consistent color palette, and a one-line takeaway caption under every chart.
+- Add requirements.txt and a README with run instructions.
+- Keep it simple and fast. Prefer working over fancy.

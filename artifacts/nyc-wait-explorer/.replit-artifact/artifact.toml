@@ -1,0 +1,23 @@
+kind = "web"
+previewPath = "/"
+title = "NYC Ride-Hail Wait Time Explorer"
+description = "A Python Streamlit case study using real NYC TLC Uber trip data."
+version = "1.0.0"
+id = "artifacts/nyc-wait-explorer"
+router = "path"
+
+[[services]]
+name = "web"
+paths = ["/"]
+localPort = 23964
+
+[services.development]
+run = "python -m streamlit run ../../app.py --server.address 0.0.0.0 --server.port $PORT --server.headless true --browser.gatherUsageStats false"
+
+[services.production]
+build = ["sh", "-c", "pip install -r ../../requirements.txt"]
+run = "python -m streamlit run ../../app.py --server.address 0.0.0.0 --server.port $PORT --server.headless true --browser.gatherUsageStats false"
+
+[services.env]
+PORT = "23964"
+BASE_PATH = "/"

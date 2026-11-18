@@ -1,0 +1,115 @@
+# NYC Ride-Hail Wait Time Explorer
+
+A six-page **Python + Streamlit + Plotly** app for a PM case study about long
+pickup waits on completed Uber trips in NYC, using January 2025 TLC data.
+
+## Run
+
+Requires Python 3.11 or newer.
+
+```sh
+pip install -r requirements.txt
+streamlit run app.py --server.address 0.0.0.0 --server.port 5000
+```
+
+In Replit, run the **NYC Ride-Hail Wait Time Explorer** workflow. Its assigned
+port is supplied automatically. No account, API key, or database is required.
+The Python app is the running product; the unused TypeScript files in the
+artifact directory are scaffolding, not a separate implementation.
+
+### First run and caching
+
+The app downloads the full monthly Parquet file and zone CSV. Allow several
+minutes and roughly 1 GB of free disk space for the raw file, cache, and
+temporary files. Network access is needed on the first run. Errors are shown
+explicitly; there is no fake/demo fallback. Optionally prepare before starting:
+
+```sh
+python ride_data.py
+```
+
+Data is stored under `generated-artifacts/`:
+
+- `raw/`: source Parquet and taxi zone CSV (excluded from Git and publishing).
+- `uber_jan2025_v1.parquet`: cleaned local sample (excluded from Git).
+- `uber_jan2025_v1.json`: preparation counts and source provenance.
+
+The cleaned cache can be bundled when publishing; if absent, it is rebuilt
+on first visit. Downloads use retries, atomic completion, and an interprocess
+lock. Streamlit shares the cached frame across sessions; pages do not mutate it.
+Delete the two `uber_jan2025_v1` files and restart the app to regenerate the
+cleaned cache. Deleting `raw/` additionally forces a fresh source download.
+
+## Data and definitions
+
+Sources:
+
+- https://d37ci6vzurychx.cloudfront.net/trip-data/fhvhv_tripdata_2025-01.parquet
+- https://d37ci6vzurychx.cloudfront.net/misc/taxi_zone_lookup.csv
+
+PyArrow reads only `hvfhs_license_num`, `request_datetime`,
+`on_scene_datetime`, `pickup_datetime`, `PULocationID`, `DOLocationID`,
+`trip_miles`, and `base_passenger_fare`. A first count pass projects only
+license and driver-arrival timestamps. A second pass selects the sample
+without loading the full month into memory.
+
+1. Keep Uber (`HV0003`) and non-null driver-arrival timestamps.
+2. Uniformly sample 1,000,000 rows **without replacement**, seed 42.
+3. Compute rider wait, then remove missing, negative, or >60-minute waits.
+   Therefore, the final analyzed count may be below 1,000,000.
+4. Join pickup borough and zone via `PULocationID`; retain unknown zones.
+
+Definitions:
+
+- Rider wait = `(on_scene_datetime − request_datetime)` / 60 seconds.
+- Pickup delay = `(pickup_datetime − on_scene_datetime)` / 60 seconds.
+  Negative/missing pickup delays are excluded from the friction page only;
+  their count is disclosed. Positive outliers remain; medians are used.
+- Hour/day come from request time, in NYC local time as recorded by TLC.
+- Airport means **pickup** at Newark (1), JFK (132), or LaGuardia (138).
+- Weekend night means Friday/Saturday 20:00–24:00, plus Saturday/Sunday
+  00:00–04:00. Friday before 04:00 is not a Friday-night session.
+- Distance: short 0–3 miles, medium >3–10, long >10; missing/negative is unknown.
+- Long wait is strictly **greater than** 8 minutes, not greater-than-or-equal.
+- Zone rankings require 2,000 cleaned sampled trips per zone within the
+  borough selection. Recommendation candidate windows require 100 trips.
+
+## Pages
+
+1. **Overview**: trip count, median wait, long-wait share, average base fare,
+   histogram, and completed-trip/proxy limitations.
+2. **Hotspots**: borough-filtered hour/day heatmap, top 15 qualified zones,
+   downloadable hotspot table.
+3. **Segments**: airport, borough, time-context, and distance comparisons.
+4. **Rider friction**: median arrival-to-pickup delay by hour and borough.
+5. **Opportunity sizing**: assumption sliders and auditable scenario math.
+6. **Recommendation**: live findings, scheduled-ride nudge, alternatives,
+   metrics, guardrails, and a geo-cluster experiment design.
+
+All charts are aggregated Plotly figures with a one-line takeaway.
+
+## Opportunity-sizing formulas
+
+For threshold `t`, cancellation assumption `c`, recovery assumption `r`:
+
+```text
+affected = count(cleaned sample rider_wait_min > t)
+hypothetical lost completions = affected × c
+revenue at risk = hypothetical lost completions × sample average base fare
+recoverable completions = hypothetical lost completions × r
+recoverable base-fare value = recoverable completions × sample average base fare
+```
+
+These are **scenario assumptions, not measured cancellations**. All input
+records actually completed. Results are sample-only, not citywide estimates.
+Gross base passenger fare is not Uber net revenue, take rate, or profit.
+Comparisons are descriptive, subject to selection bias and confounding.
+Recommendation windows are historical candidates, not an ETA prediction model.
+
+## Code
+
+- `app.py`: entry point, navigation, loading/error states.
+- `ride_data.py`: downloading, reproducible sampling, derivation, disk cache.
+- `ride_charts.py`: compact Plotly figures.
+- `ride_pages.py`: six page implementations.
+- `requirements.txt`: Python dependencies.
