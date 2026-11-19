@@ -85,7 +85,7 @@ def hotspots(df, _meta):
     table = zones[["zone", "borough", "trips", "median_wait", "long_wait_pct"]].rename(
         columns={"zone": "Pickup zone", "borough": "Borough", "trips": "Trips",
                  "median_wait": "Median wait (min)", "long_wait_pct": "Wait >8 min (%)"})
-    st.dataframe(table, hide_index=True, use_container_width=True,
+    st.dataframe(table, hide_index=True, width="stretch",
                  column_config={
                      "Median wait (min)": st.column_config.NumberColumn(format="%.2f"),
                      "Wait >8 min (%)": st.column_config.NumberColumn(format="%.1f%%"),

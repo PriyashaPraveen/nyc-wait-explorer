@@ -14,7 +14,7 @@ def show(fig, takeaway):
         margin=dict(l=10, r=20, t=30, b=30),
         font=dict(size=13), colorway=PALETTE,
     )
-    st.plotly_chart(fig, use_container_width=True, config={"displaylogo": False})
+    st.plotly_chart(fig, width="stretch", config={"displaylogo": False})
     st.caption(f"Takeaway: {takeaway}")
 
 
