@@ -17,6 +17,7 @@ DATA = ROOT / "generated-artifacts"
 RAW = DATA / "raw"
 CACHE = DATA / "uber_jan2025_v1.parquet"
 META = DATA / "uber_jan2025_v1.json"
+MONTH_TOTALS = DATA / "uber_jan2025_month_totals.json"
 TRIP_URL = "https://d37ci6vzurychx.cloudfront.net/trip-data/fhvhv_tripdata_2025-01.parquet"
 ZONE_URL = "https://d37ci6vzurychx.cloudfront.net/misc/taxi_zone_lookup.csv"
 COLUMNS = [
@@ -59,6 +60,41 @@ def eligible(batch):
     )
 
 
+def count_population(parquet):
+    """Count both the pre-sample population and the same 0–60 min cleaned cohort."""
+    eligible_count, cleaned_count = 0, 0
+    for batch in parquet.iter_batches(
+        batch_size=250_000,
+        columns=["hvfhs_license_num", "on_scene_datetime", "request_datetime"],
+    ):
+        frame = pa.Table.from_batches([batch]).filter(eligible(batch)).to_pandas()
+        eligible_count += len(frame)
+        waits = (frame.on_scene_datetime - frame.request_datetime).dt.total_seconds() / 60
+        cleaned_count += int(waits.between(0, 60).sum())
+    return eligible_count, cleaned_count
+
+
+def save_month_totals(eligible_count, cleaned_count):
+    temporary = MONTH_TOTALS.with_suffix(".tmp.json")
+    temporary.write_text(json.dumps({
+        "month": "2025-01", "source": TRIP_URL,
+        "eligible_uber_rows": eligible_count,
+        "total_cleaned_uber_trips": cleaned_count,
+        "cleaning": "HV0003, non-null arrival, rider wait inclusive 0–60 minutes",
+    }, indent=2))
+    temporary.replace(MONTH_TOTALS)
+
+
+def ensure_month_totals(progress=print):
+    """Backfill a small population JSON without changing existing sample files."""
+    if not MONTH_TOTALS.exists():
+        trips = RAW / "fhvhv_tripdata_2025-01.parquet"
+        download(TRIP_URL, trips, progress)
+        progress("Counting cleaned full-month Uber trips; keeping the existing sample…")
+        save_month_totals(*count_population(pq.ParquetFile(trips)))
+    return json.loads(MONTH_TOTALS.read_text())
+
+
 def derive(frame, zones):
     frame = frame.copy()
     frame["rider_wait_min"] = (
@@ -96,6 +132,7 @@ def prepare(progress=print):
     RAW.mkdir(exist_ok=True)
     with FileLock(str(DATA / "prepare.lock"), timeout=1800):
         if CACHE.exists() and META.exists():
+            ensure_month_totals(progress)
             return
         trips = RAW / "fhvhv_tripdata_2025-01.parquet"
         zones = RAW / "taxi_zone_lookup.csv"
@@ -103,11 +140,8 @@ def prepare(progress=print):
         download(ZONE_URL, zones, progress)
         parquet = pq.ParquetFile(trips)
         progress("Counting eligible Uber trips in batches…")
-        count = 0
-        for batch in parquet.iter_batches(
-            batch_size=250_000, columns=["hvfhs_license_num", "on_scene_datetime"]
-        ):
-            count += pc.sum(pc.cast(eligible(batch), pa.int64())).as_py() or 0
+        count, cleaned_month_count = count_population(parquet)
+        save_month_totals(count, cleaned_month_count)
         if count == 0:
             raise ValueError("No Uber trips with arrival timestamps were found.")
         # A uniform sample WITHOUT replacement across the entire month, not

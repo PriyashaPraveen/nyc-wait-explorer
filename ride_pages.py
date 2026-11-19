@@ -4,7 +4,11 @@ import pandas as pd
 import streamlit as st
 
 from ride_charts import distribution, heatmap, segment
-from ride_data import DAYS, zone_summary
+from ride_data import DAYS, zone_summary, ensure_month_totals
+from ride_analysis import (
+    without_new_year, cell_medians, hotspot_takeaway,
+    friction_takeaway, wait_pattern, opportunity_values,
+)
 
 
 def overview(df, meta):
@@ -50,18 +54,31 @@ def hotspots(df, _meta):
     borough = st.selectbox("Pickup borough", ["All boroughs"] + sorted(df.borough.unique()))
     data = df if borough == "All boroughs" else df.loc[df.borough.eq(borough)]
     st.subheader("Median rider wait by day and hour")
-    matrix = data.pivot_table(
-        index="day_of_week", columns="hour", values="rider_wait_min",
-        aggfunc="median", observed=True,
-    ).reindex(index=DAYS, columns=range(24))
-    peak = matrix.stack().idxmax()
-    heatmap(matrix, "Minutes",
-            f"The highest median in {borough.lower()} was {matrix.loc[peak]:.2f} minutes "
-            f"on {peak[0]} at {peak[1]:02d}:00. Blank cells have no trips.")
+    # Preserve the setting independently of Streamlit's page-widget cleanup.
+    st.session_state["_holiday_checkbox"] = st.session_state.get("exclude_new_year", True)
+    def remember_holiday():
+        st.session_state["exclude_new_year"] = st.session_state["_holiday_checkbox"]
+    exclude = st.checkbox("Exclude New Year's Day (Jan 1)", key="_holiday_checkbox",
+                          on_change=remember_holiday)
+    filtered = without_new_year(data, exclude)
+    matrix, counts = cell_medians(filtered, "day_of_week", "rider_wait_min", DAYS)
+    heatmap(matrix, "Minutes", hotspot_takeaway(filtered, matrix, exclude), counts)
+    st.caption("Cells with fewer than 200 trips are blank. The holiday setting also "
+               "applies to Recommendation zone-hour windows; the zone table below "
+               "continues to use the full sample.")
     st.subheader("15 pickup zones with the highest long-wait share")
+    airport_filter = st.radio(
+        "Pickup zone selection", ["All zones", "Airports only", "Excluding airports"],
+        horizontal=True,
+    )
     st.caption("Ranked by share of completed trips with wait >8 min; at least 2,000 "
                "sampled trips per zone within the selected borough.")
-    zones = zone_summary(data).head(15)
+    zone_data = data
+    if airport_filter == "Airports only":
+        zone_data = data.loc[data.is_airport]
+    elif airport_filter == "Excluding airports":
+        zone_data = data.loc[~data.is_airport]
+    zones = zone_summary(zone_data).head(15)
     if zones.empty:
         st.info("No pickup zone meets the 2,000-trip minimum in this selection.")
         return
@@ -115,15 +132,11 @@ def friction(df, meta):
         return
     st.metric("Median arrival-to-pickup delay", f"{valid.pickup_delay_min.median():.2f} min")
     st.subheader("Median pickup delay by hour and borough")
-    matrix = valid.pivot_table(
-        index="borough", columns="hour", values="pickup_delay_min",
-        aggfunc="median", observed=True,
-    ).reindex(columns=range(24))
-    peak = matrix.stack().idxmax()
-    heatmap(matrix, "Minutes",
-            f"{peak[0]} at {peak[1]:02d}:00 had the highest median delay "
-            f"({matrix.loc[peak]:.2f} minutes); investigate curb operations before "
-            "attributing the delay to rider behavior.")
+    known = valid.loc[valid.borough.ne("Unknown")]
+    matrix, counts = cell_medians(known, "borough", "pickup_delay_min")
+    heatmap(matrix, "Minutes", friction_takeaway(valid, matrix), counts)
+    st.caption("Unknown borough is excluded from the heatmap. Cells with fewer than "
+               "200 trips are blank; the range uses only the remaining cell medians.")
 
 
 def opportunity(df, _meta):
@@ -137,13 +150,15 @@ def opportunity(df, _meta):
         st.subheader("Scenario assumptions")
         threshold = st.slider("Assumption · Wait threshold (minutes)", 1, 60, 8, 1)
         cancel = st.slider("Assumption · Riders who would cancel above threshold (%)",
-                           0, 100, 25, 1) / 100
+                           0, 99, 25, 1) / 100
+        st.caption("Cancellation is capped at 99% because the lost-trip estimate is "
+                   "undefined at 100%.")
         recovery = st.slider("Assumption · At-risk riders recoverable by the fix (%)",
                              0, 100, 30, 1) / 100
-    affected = int(df.rider_wait_min.gt(threshold).sum())
-    lost = affected * cancel
-    recovered = lost * recovery
-    fare = df.base_passenger_fare.mean()
+    values = opportunity_values(df, threshold, cancel, recovery)
+    affected, lost, recovered, fare = (
+        values["affected"], values["lost"], values["recovered"], values["fare"]
+    )
     with right:
         st.subheader("Scenario results · cleaned sample only")
         a, b = st.columns(2)
@@ -155,15 +170,39 @@ def opportunity(df, _meta):
         st.caption("“Revenue at risk” uses gross base passenger fare as requested; it is "
                    "not platform net revenue. Estimated counts may be fractional "
                    "internally and are rounded for display.")
+        if not affected:
+            st.caption("No trips exceed this threshold. At-risk and recoverable values "
+                       "are zero; an affected-trip average fare is not available.")
+    total = ensure_month_totals()["total_cleaned_uber_trips"]
+    scale = total / len(df)
+    st.subheader("Scaled to full month")
+    st.caption(f"One-month extrapolation · January 2025 only · {total:,} cleaned Uber "
+               f"trips ÷ {len(df):,} cleaned sample trips = {scale:.4f}×. "
+               "Assumes sample rates and affected-trip fares represent the cleaned month; "
+               "not observed cancellations or a forecast for other months.")
+    a, b, c = st.columns(3)
+    a.metric("Trips affected · full month", f"{affected * scale:,.0f}")
+    b.metric("Estimated lost completions · full month", f"{lost * scale:,.0f}")
+    c.metric("Estimated revenue at risk · full month", f"${values['risk'] * scale:,.0f}")
+    a.metric("Recoverable completions · full month", f"{recovered * scale:,.0f}")
+    b.metric("Recoverable base-fare value · full month",
+             f"${values['recoverable_value'] * scale:,.0f}")
     with st.expander("Show the calculation", expanded=True):
         st.write(f"Trips affected = count(wait > {threshold} min) = **{affected:,}**")
-        st.write(f"Estimated lost completions = {affected:,} × {cancel:.0%} = **{lost:,.1f}**")
+        st.write(f"Estimated lost completions = N × c / (1 − c) = "
+                 f"{affected:,} × {cancel:.0%} / (1 − {cancel:.0%}) = **{lost:,.1f}**")
+        st.caption("Completed affected trips N represent the (1 − c) share who did not "
+                   "cancel. This assumes the hypothetical cancelled requests have the "
+                   "same exposure and fare mix as completed affected trips.")
         st.write(f"Revenue at risk = {lost:,.1f} × ${fare:.2f} average base fare "
+                 "of affected trips "
                  f"= **${lost * fare:,.2f}**")
         st.write(f"Recoverable completions = {lost:,.1f} × {recovery:.0%} "
                  f"= **{recovered:,.1f}**")
         st.caption("Changing the recovery assumption changes recoverable value, not "
-                   "the pre-fix revenue-at-risk estimate. No monthly extrapolation.")
+                   "the pre-fix revenue-at-risk estimate.")
+        st.write(f"Full-month outputs = sample outputs × {total:,} / {len(df):,} "
+                 f"= sample outputs × **{scale:.4f}**.")
 
 
 def recommendation(df, _meta):
@@ -182,7 +221,9 @@ def recommendation(df, _meta):
         st.write(f"- **{worst.zone}** had the highest long-wait share among zones with "
                  f"≥2,000 sampled trips: **{worst.long_wait_pct:.1f}%** "
                  f"across **{int(worst.trips):,} trips**.")
-    windows = df.groupby(
+    exclude = st.session_state.get("exclude_new_year", True)
+    window_data = without_new_year(df, exclude)
+    windows = window_data.groupby(
         ["zone", "day_of_week", "hour"], observed=True
     ).agg(trips=("long_wait", "size"), median_wait=("rider_wait_min", "median"),
           long_wait_pct=("long_wait", "mean")).reset_index()
@@ -196,13 +237,31 @@ def recommendation(df, _meta):
                  f"{(int(window.hour) + 1) % 24:02d}:00**: "
                  f"**{window.long_wait_pct:.1%}** waited >8 minutes "
                  f"({int(window.trips):,} trips; minimum 100 per window).")
+    st.caption("Zone-hour windows: Jan 1 excluded." if exclude
+               else "Zone-hour windows: Jan 1 included, as selected on Hotspots.")
+    non_airport_zones = zone_summary(df.loc[~df.is_airport]).head(3)
+    if not non_airport_zones.empty:
+        st.write("- **Top 3 non-airport pickup zones** (minimum 2,000 sampled trips each): "
+                 + "; ".join(f"**{row.zone}** ({row.long_wait_pct:.1f}% wait >8 min)"
+                             for row in non_airport_zones.itertuples()) + ".")
+    st.write("- **Weekday timing pattern (Jan 1 excluded):** "
+             + wait_pattern(without_new_year(df)))
+    shares = df.groupby("is_airport", observed=True).long_wait.mean()
+    airport_text = f"{shares[True]:.1%}" if True in shares.index else "unavailable"
+    non_airport_text = f"{shares[False]:.1%}" if False in shares.index else "unavailable"
+    st.write(f"- **Airport vs non-airport long-wait share:** {airport_text} vs "
+             f"{non_airport_text}, respectively (full cleaned sample).")
     st.subheader("Recommended lever")
-    st.write("Show a scheduled-ride nudge when predicted wait is high in the worst "
-             "zone/hour windows, especially for riders planning a future departure. "
+    st.write("Target non-airport zones and rides requested ahead of time: show a "
+             "scheduled-ride nudge when predicted wait is high in the worst non-airport "
+             "zone/hour windows for riders planning a future departure. "
              "Explain timing and any price difference clearly; preserve an obvious "
              "ride-now choice. Historical aggregates identify candidate windows, not "
              "a production ETA model. Validate predicted waits and scheduling supply "
              "before triggering the nudge; scheduling is not a wait-time guarantee.")
+    st.write("Airport pickups are a separate problem: riders commonly request after "
+             "landing. Flight-linked Reserve or pickup-zone ETA improvements are "
+             "follow-ups, not part of this non-airport nudge test.")
     st.subheader("Why not the alternatives")
     st.markdown(
         "- **Wait guarantee:** compensation can create cost and expectation risk "
@@ -222,11 +281,22 @@ def recommendation(df, _meta):
              "earnings/utilization, support contacts, and wait-time spillovers into "
              "neighboring zones. Check accessibility and borough-level equity.")
     st.subheader("Experiment design")
-    st.write("Use a geo-based randomized test: match pickup-zone clusters on baseline "
+    st.write("Randomization unit: matched non-airport pickup-zone clusters (geo-based). "
+             "Test duration: four full weeks, covering four weekday/weekend cycles. "
+             "Assumed minimum detectable effect: a 2% relative increase in incremental "
+             "completed trips per eligible intent; this is a planning assumption, not "
+             "a power calculation. Confirm cluster-level power before launch and "
+             "extend the planned duration before starting if needed. "
+             "Match pickup-zone clusters on baseline "
              "volume, wait distribution, airport mix, and time of day, then randomize "
              "clusters to nudge or control for the same calendar period. Use boundary "
              "buffers and track cross-zone driver movement. Rider-level tests suffer "
              "marketplace spillover because both groups share driver supply.")
+    st.write("Primary metric: completed trips per eligible rider intent over 24 hours, "
+             "including scheduled and immediate trips without double-counting. "
+             "Guardrails: rider cancellations, p50/p90 actual wait, scheduled fulfillment, "
+             "price and contribution margin, driver earnings/utilization, support "
+             "contacts, neighboring-zone spillovers, accessibility, and borough equity.")
     st.write("Instrument eligible intents, quoted ETAs, exposures, acceptances, "
              "scheduled requests, cancellations, fulfillment, and fares. Pre-register "
              "the estimand, guardrail stop rules, horizon, and minimum detectable "
@@ -236,3 +306,9 @@ def recommendation(df, _meta):
     st.caption("Decision: expand only if incremental completions improve without "
                "material guardrail harm. This dataset cannot supply experimental "
                "lift, true cancellation rates, or a powered sample-size estimate.")
+    st.subheader("What this data cannot tell us")
+    st.write("There are no observed cancellations or app-quoted ETAs. This is one month "
+             "only—January, in winter, including a holiday. Supply shortage cannot be "
+             "separated from demand surge using these records. Results come from a "
+             "1M-trip random sample before the wait-quality filter, not a census; "
+             "monthly opportunity results are explicitly labeled extrapolations.")

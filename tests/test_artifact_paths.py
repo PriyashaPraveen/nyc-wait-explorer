@@ -12,7 +12,8 @@ ROOT = Path(__file__).resolve().parents[1]
 ARTIFACT = ROOT / "artifacts/nyc-wait-explorer"
 CONFIG = ARTIFACT / ".replit-artifact/artifact.toml"
 REQUIRED_RELEASE_FILES = (
-    "app.py", "ride_data.py", "ride_pages.py", "ride_charts.py", "requirements.txt",
+    "app.py", "ride_data.py", "ride_pages.py", "ride_charts.py", "ride_analysis.py",
+    "requirements.txt",
 )
 RAW_RELEASE_FIXTURES = (
     "generated-artifacts/raw/trips.parquet",

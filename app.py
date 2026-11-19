@@ -59,4 +59,4 @@ PAGES[page](data, metadata)
 st.divider()
 st.caption(f"Source: NYC Taxi & Limousine Commission · January 2025 · "
            f"{len(data):,} cleaned completed Uber trips · Random seed 42 · "
-           "All estimates refer to the sample.")
+           "Estimates refer to the sample unless labeled one-month extrapolation.")

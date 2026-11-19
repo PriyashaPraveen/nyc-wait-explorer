@@ -103,6 +103,8 @@ Data is stored under `generated-artifacts/`:
 - `raw/`: source Parquet and taxi zone CSV (excluded from Git and publishing).
 - `uber_jan2025_v1.parquet`: cleaned local sample (excluded from Git).
 - `uber_jan2025_v1.json`: preparation counts and source provenance.
+- `uber_jan2025_month_totals.json`: full cleaned-month population counted before
+  sampling (or backfilled from the raw file without modifying an existing sample).
 
 The cleaned cache can be bundled when publishing; if absent, it is rebuilt
 on first visit. Downloads use retries, atomic completion, and an interprocess
@@ -120,7 +122,8 @@ Sources:
 PyArrow reads only `hvfhs_license_num`, `request_datetime`,
 `on_scene_datetime`, `pickup_datetime`, `PULocationID`, `DOLocationID`,
 `trip_miles`, and `base_passenger_fare`. A first count pass projects only
-license and driver-arrival timestamps. A second pass selects the sample
+license, request, and driver-arrival timestamps to count eligible and cleaned
+monthly populations. A second pass selects the sample
 without loading the full month into memory.
 
 1. Keep Uber (`HV0003`) and non-null driver-arrival timestamps.
@@ -143,6 +146,9 @@ Definitions:
 - Long wait is strictly **greater than** 8 minutes, not greater-than-or-equal.
 - Zone rankings require 2,000 cleaned sampled trips per zone within the
   borough selection. Recommendation candidate windows require 100 trips.
+- Hotspots excludes Jan 1 by default; the checkbox also controls Recommendation
+  zone-hour windows. Heatmap cells require 200 trips. Airport table filtering
+  is separate from the holiday filter. The friction heatmap omits Unknown borough.
 
 ## Pages
 
@@ -164,14 +170,18 @@ For threshold `t`, cancellation assumption `c`, recovery assumption `r`:
 
 ```text
 affected = count(cleaned sample rider_wait_min > t)
-hypothetical lost completions = affected × c
-revenue at risk = hypothetical lost completions × sample average base fare
+hypothetical lost completions = affected × c / (1 − c), where 0 ≤ c < 1
+revenue at risk = hypothetical lost completions × affected-trip average base fare
 recoverable completions = hypothetical lost completions × r
-recoverable base-fare value = recoverable completions × sample average base fare
+recoverable base-fare value = recoverable completions × affected-trip average base fare
+monthly scaling factor = full cleaned-month population / cleaned sample size
+full-month results = sample results × monthly scaling factor
 ```
 
 These are **scenario assumptions, not measured cancellations**. All input
-records actually completed. Results are sample-only, not citywide estimates.
+records actually completed. The second results row is a one-month extrapolation
+to the January 2025 cleaned Uber population, assuming the sample's rates and
+affected-trip fares are representative. It is not a forecast for other months.
 Gross base passenger fare is not Uber net revenue, take rate, or profit.
 Comparisons are descriptive, subject to selection bias and confounding.
 Recommendation windows are historical candidates, not an ETA prediction model.
@@ -182,4 +192,6 @@ Recommendation windows are historical candidates, not an ETA prediction model.
 - `ride_data.py`: downloading, reproducible sampling, derivation, disk cache.
 - `ride_charts.py`: compact Plotly figures.
 - `ride_pages.py`: six page implementations.
+- `ride_analysis.py`: holiday filtering, minimum-count heatmap cells, computed
+  takeaways, and the completed-trip opportunity formula.
 - `requirements.txt`: Python dependencies.

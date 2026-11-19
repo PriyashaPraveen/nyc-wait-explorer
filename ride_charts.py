@@ -19,7 +19,9 @@ def show(fig, takeaway):
 
 
 def distribution(frame):
-    counts, edges = np.histogram(frame.rider_wait_min, bins=np.arange(0, 61))
+    counts, edges = np.histogram(
+        frame.loc[frame.rider_wait_min.le(20), "rider_wait_min"], bins=np.arange(0, 21)
+    )
     fig = go.Figure(go.Bar(
         x=edges[:-1] + .5, y=counts, width=.94, marker_color=PRIMARY,
         customdata=np.stack([edges[:-1], edges[1:]], axis=1),
@@ -28,18 +30,23 @@ def distribution(frame):
     fig.add_vline(x=8, line_dash="dash", line_color=SECONDARY,
                   annotation_text="8-minute proxy threshold")
     fig.update_layout(xaxis_title="Rider wait (minutes)", yaxis_title="Completed trips")
-    fig.update_xaxes(range=[0, 60])
+    fig.update_xaxes(range=[0, 20])
     fig.update_yaxes(rangemode="tozero")
     show(fig, f"{frame.long_wait.mean():.1%} of completed trips waited more than 8 minutes; "
          f"the median was {frame.rider_wait_min.median():.1f} minutes.")
+    st.caption(f"{int(frame.rider_wait_min.gt(20).sum()):,} trips waiting over 20 minutes "
+               "are not drawn; they remain in all analysis metrics.")
 
 
-def heatmap(matrix, unit, takeaway):
+def heatmap(matrix, unit, takeaway, counts=None):
     fig = go.Figure(go.Heatmap(
         z=matrix.to_numpy(dtype=float), x=list(matrix.columns), y=list(matrix.index),
         colorscale=[[0, "#EAF4F6"], [.5, PRIMARY], [1, "#154C75"]],
         colorbar=dict(title=unit), hoverongaps=False,
-        hovertemplate="%{y} · %{x}:00<br>Median: %{z:.2f} min<extra></extra>",
+        customdata=counts.to_numpy() if counts is not None else None,
+        hovertemplate=("%{y} · %{x}:00<br>Median: %{z:.2f} min"
+                       + ("<br>Trips: %{customdata:,.0f}" if counts is not None else "")
+                       + "<extra></extra>"),
     ))
     fig.update_layout(xaxis_title="Request hour · NYC local time", yaxis_title=None)
     fig.update_xaxes(tickmode="array", tickvals=list(range(0, 24, 2)))
