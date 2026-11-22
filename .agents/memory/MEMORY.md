@@ -1,2 +1,3 @@
 - [Publishing working directory](publishing-working-directory.md) — Preview runs in the artifact directory, but production commands run at the project root.
 - [Streamlit watcher scope](streamlit-watching.md) — Module exclusions do not prune recursive event watches; poll Preview sources and quote exclusion globs.
+- [Parquet category compatibility](parquet-categories.md) — Category label storage can change without losing category semantics in pandas/PyArrow round trips.
