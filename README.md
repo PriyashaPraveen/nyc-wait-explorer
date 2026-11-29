@@ -1,13 +1,17 @@
-# NYC Ride-Hail Wait Time Explorer
+# Waiting in the Big Apple
+
+## NYC Ride-Hail Wait Time Explorer
 
 Pickup reliability is not captured by a citywide wait average: this case study analyzes 988,238 cleaned completed Uber trips from January 2025 NYC Taxi and Limousine Commission (TLC) records to find where long waits concentrate. It turns those observed patterns into a testable, choice-preserving scheduled-ride nudge and an experiment plan; cancellations, live supply, and causal impact are not observed in these data.
+
+[![Live Demo](https://img.shields.io/badge/Live-Demo-FF4B4B?logo=streamlit&logoColor=white)](https://waiting-in-the-big-apple.streamlit.app)
 
 ![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
 ![Streamlit](https://img.shields.io/badge/Streamlit-1.45%2B-FF4B4B?logo=streamlit&logoColor=white)
 ![Plotly](https://img.shields.io/badge/Plotly-6%2B-3F4F75?logo=plotly&logoColor=white)
 ![NYC TLC data](https://img.shields.io/badge/Data-NYC_TLC-222222)
 
-**Live application:** _Pending deployment_ · **Portfolio:** _Add portfolio link_
+**Live application:** [Waiting in the Big Apple](https://waiting-in-the-big-apple.streamlit.app) · **Status:** Deployed on Streamlit Community Cloud
 
 ## 2. Project at a glance
 
@@ -133,7 +137,7 @@ Comparing riders who choose to schedule with those who do not would introduce se
 
 The data pipeline reads the January TLC Parquet in batches, selects a reproducible 1,000,000-row Uber sample (seed 42), derives wait and pickup features, joins the official zone lookup, and writes the cleaned Parquet plus metadata. The cleaned sample contains 988,238 rows after wait-quality filtering. Streamlit caches the read-only DataFrame per process; bounded caches reuse filtered summaries and avoid hashing the full DataFrame on each rerun.
 
-The latest full local test run passed **60 tests with 0 failures**. A separate clean, asset-only local simulation loaded all six pages and exercised 27 native filter states with downloads blocked. These checks are not a Community Cloud deployment or browser-visual verification.
+The latest full local test run passed **60 tests with 0 failures**. The app is deployed on Streamlit Community Cloud; all six pages, filters, and interactive prototype flows have been manually tested, and public accessibility has been verified in an incognito browser. Cloud performance has not been benchmarked, and the proposed intervention has not been validated in the real world.
 
 ```text
 .

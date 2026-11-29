@@ -19,20 +19,24 @@ All three files are required for an offline cold start. `ride_data.prepare()` ca
 
 The reproducible source pipeline remains available through `python ride_data.py`; see [Development](DEVELOPMENT.md) and [Methodology](METHODOLOGY.md).
 
-## Streamlit Community Cloud settings
+## Streamlit Community Cloud deployment
 
-Recommended settings after the reviewed changes and required assets are published:
+The app is successfully deployed and publicly accessible at [waiting-in-the-big-apple.streamlit.app](https://waiting-in-the-big-apple.streamlit.app).
 
 | Setting | Value |
 |---|---|
 | Repository | `PriyashaPraveen/nyc-wait-explorer` |
-| Branch | `improvements/analytics-refinement` (current local branch; publish it only after review) |
 | Main file path | `app.py` |
-| Python version | **3.12** (the documented Community Cloud default) |
 | Dependencies | Root `requirements.txt` |
 | Secrets | None required |
 
-The app needs no external API keys, paid map service, database, or secret configuration. `.streamlit/config.toml` supplies the light theme, disables usage telemetry, and disables file watching. Community Cloud behavior has **not** been tested; a deployment URL is not available.
+The app needs no external API keys, paid map service, database, or secret configuration. `.streamlit/config.toml` supplies the light theme, disables usage telemetry, and disables file watching.
+
+## Public deployment verification
+
+Manual verification confirmed that all six pages, their filters, and the interactive prototype flows work in the deployed app. Public accessibility was also verified in an incognito browser.
+
+These checks confirm the deployed app's availability and the manually exercised functionality only. Cloud performance has not been benchmarked, and the proposed intervention has not been validated in the real world.
 
 ## Local production-simulation results
 
@@ -61,8 +65,6 @@ These are local process measurements, not Cloud cold-start or production telemet
 - `st.cache_resource` shares the read-only cleaned DataFrame within one Streamlit process. Bounded `st.cache_data` entries reuse filtered aggregates. This avoids rereading or copying the entire source on every widget rerun.
 - The local six-page AppTest still peaked at **692 MiB RSS**. Charts, filtered results, and serialization add memory beyond the loaded Parquet; concurrent sessions can increase working memory. Cloud concurrency and resource limits have not been measured.
 - Each new process reads the bundled Parquet into its resource cache. The compressed asset is small enough for repository delivery, but actual Cloud build and startup times remain unverified.
-- The local development environment ran Python 3.14.2. Select Python 3.12 in Community Cloud for the documented default; a Python 3.12 cloud build has not been performed.
-- At the time of this documentation review, the app changes and assets are local and uncommitted. The current branch must be published with all three allowed assets before Cloud can build the reviewed version.
-- The embedded rider prototype was not visually inspected in a browser. AppTest, Python state tests, and static local-component checks passed, but browser layout and JavaScript click-through remain unverified.
+- The local development environment ran Python 3.14.2. Community Cloud runtime version and resource behavior have not been independently benchmarked.
 
-This is a local production simulation only. Do not describe the application as deployed or Community Cloud-verified until it has been published and checked there.
+Local production-simulation measurements are not Cloud performance benchmarks. The observed trip patterns are descriptive, and the proposed intervention remains unvalidated outside the prototype.
