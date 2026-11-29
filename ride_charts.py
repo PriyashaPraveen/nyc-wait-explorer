@@ -19,6 +19,12 @@ def show(fig, takeaway):
 
 
 def distribution(frame):
+    if frame.empty:
+        fig = go.Figure()
+        fig.update_layout(xaxis_title="Rider wait (minutes)", yaxis_title="Completed trips")
+        show(fig, "No completed trips remain in the selected scope.")
+        st.caption("No trips are drawn; all metrics are unavailable for this scope.")
+        return
     counts, edges = np.histogram(
         frame.loc[frame.rider_wait_min.le(20), "rider_wait_min"], bins=np.arange(0, 21)
     )
@@ -39,12 +45,17 @@ def distribution(frame):
 
 
 def heatmap(matrix, unit, takeaway, counts=None):
+    value_label = "Share" if unit == "Percent" else "Median"
+    if unit == "Percent":
+        hover_value = "%{z:.2f}%"
+    else:
+        hover_value = "%{z:.2f} min"
     fig = go.Figure(go.Heatmap(
         z=matrix.to_numpy(dtype=float), x=list(matrix.columns), y=list(matrix.index),
         colorscale=[[0, "#EAF4F6"], [.5, PRIMARY], [1, "#154C75"]],
         colorbar=dict(title=unit), hoverongaps=False,
         customdata=counts.to_numpy() if counts is not None else None,
-        hovertemplate=("%{y} · %{x}:00<br>Median: %{z:.2f} min"
+        hovertemplate=(f"%{{y}} · %{{x}}:00<br>{value_label}: {hover_value}"
                        + ("<br>Trips: %{customdata:,.0f}" if counts is not None else "")
                        + "<extra></extra>"),
     ))
@@ -56,9 +67,15 @@ def heatmap(matrix, unit, takeaway, counts=None):
 
 def segment(frame, column, title):
     st.subheader(title)
-    grouped = frame.groupby(column, observed=True).agg(
+    grouped_frame = frame
+    if column == "borough":
+        grouped_frame = frame.loc[frame.borough.ne("Unknown")]
+    grouped = grouped_frame.groupby(column, observed=True).agg(
         pct=("long_wait", "mean"), trips=("long_wait", "size")
     ).reset_index()
+    if grouped.empty:
+        st.info("No completed trips remain in this selection.")
+        return
     grouped["pct"] *= 100
     fig = go.Figure(go.Bar(
         x=grouped[column].astype(str), y=grouped.pct, marker_color=PRIMARY,

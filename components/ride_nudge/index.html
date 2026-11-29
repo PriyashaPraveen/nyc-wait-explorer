@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #111;
+      background: transparent;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 8px; background: transparent; }
+    .phone {
+      width: 100%;
+      max-width: 390px;
+      margin: 0 auto;
+      padding: 9px;
+      border: 8px solid #111;
+      border-radius: 34px;
+      background: #111;
+      box-shadow: 0 12px 30px rgba(0,0,0,.14);
+    }
+    .screen {
+      overflow: hidden;
+      min-height: 570px;
+      border-radius: 23px;
+      background: #fff;
+    }
+    .status {
+      height: 32px;
+      padding: 8px 18px 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .nav {
+      height: 49px;
+      padding: 0 17px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid #eee;
+    }
+    .brand { font-size: 17px; font-weight: 750; letter-spacing: -.04em; }
+    .nav-icon {
+      width: 30px; height: 30px; border: 1px solid #e8e8e8; border-radius: 50%;
+      display: grid; place-items: center; font-size: 14px; background: #fff;
+    }
+    .content { padding: 17px 17px 18px; }
+    .step {
+      margin-bottom: 8px;
+      color: #686868;
+      font-size: 10px;
+      font-weight: 750;
+      letter-spacing: .11em;
+      text-transform: uppercase;
+    }
+    .progress { display: flex; gap: 5px; margin-bottom: 15px; }
+    .progress span { height: 3px; flex: 1; border-radius: 5px; background: #e8e8e8; }
+    .progress span.active { background: #111; }
+    h1 { margin: 0 0 9px; font-size: 24px; line-height: 1.12; letter-spacing: -.045em; }
+    p { margin: 0 0 14px; color: #4a4a4a; font-size: 13px; line-height: 1.45; }
+    .route { display: grid; grid-template-columns: 19px 1fr; gap: 0 10px; margin: 13px 0 16px; }
+    .route-rail { position: relative; display: flex; flex-direction: column; align-items: center; }
+    .dot { width: 9px; height: 9px; border: 2px solid #111; border-radius: 50%; background: #fff; z-index: 1; }
+    .dot.destination { border-radius: 1px; background: #111; }
+    .rail { width: 1px; height: 38px; border-left: 1px dashed #aaa; }
+    .fields { display: grid; gap: 8px; }
+    label { display: block; margin: 0 0 5px; color: #555; font-size: 11px; font-weight: 650; }
+    select, input {
+      display: block;
+      width: 100%;
+      min-height: 43px;
+      padding: 10px 11px;
+      border: 1px solid #dedede;
+      border-radius: 9px;
+      background: #f7f7f7;
+      color: #111;
+      font: inherit;
+      font-size: 13px;
+    }
+    .map {
+      height: 105px;
+      overflow: hidden;
+      margin: 13px 0 15px;
+      border-radius: 12px;
+      border: 1px solid #e7e7e7;
+      background: #f2f2ef;
+    }
+    .map svg { width: 100%; height: 100%; display: block; }
+    .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0 16px; }
+    .choice {
+      min-height: 74px; padding: 11px 10px; border: 1px solid #ddd;
+      border-radius: 12px; background: #fff; text-align: left; color: #111;
+      cursor: pointer; font: inherit;
+    }
+    .choice.selected { border: 2px solid #111; padding: 10px 9px; }
+    .choice strong { display: block; margin-bottom: 4px; font-size: 13px; }
+    .choice small { color: #686868; font-size: 11px; }
+    .fare-card {
+      margin: 13px 0 11px; padding: 13px;
+      border-radius: 12px; background: #f3f3f3;
+    }
+    .fare-card strong { display: block; margin-bottom: 4px; font-size: 13px; }
+    .muted, .disclaimer { color: #666; font-size: 11px; line-height: 1.4; }
+    .btn {
+      display: block; width: 100%; min-height: 45px; margin-top: 9px;
+      border: 0; border-radius: 999px; background: #111; color: #fff;
+      font: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+    }
+    .btn.secondary { border: 1px solid #ddd; background: #f3f3f3; color: #111; }
+    .confirmation {
+      display: grid; place-items: center; width: 44px; height: 44px;
+      margin: 7px 0 14px; border-radius: 50%; background: #111; color: #fff;
+      font-size: 21px;
+    }
+    .footer-note { margin-top: 10px; text-align: center; }
+    @media (max-width: 420px) {
+      body { padding: 2px; }
+      .phone { padding: 6px; border-width: 6px; border-radius: 27px; }
+      .screen { min-height: 0; border-radius: 19px; }
+      .content { padding: 15px 14px 16px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="phone">
+    <div class="screen">
+      <div class="status"><span>9:41</span><span>●●●　◖　▰</span></div>
+      <div class="nav"><span class="brand">Ride</span><span class="nav-icon" aria-hidden="true">⌖</span></div>
+      <main class="content" id="app"></main>
+    </div>
+  </div>
+  <script>
+    const app = document.getElementById("app");
+    const defaults = {
+      stage: 1,
+      pickup: "",
+      destination: "Grand Central Terminal",
+      timing: "Ride now",
+      action: "",
+      date: "",
+      time: "",
+      revision: 0
+    };
+    let args = {};
+    let state = {...defaults};
+
+    function escapeHtml(value) {
+      return String(value).replace(/[&<>"']/g, char => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      })[char]);
+    }
+    function tellHost() {
+      state.revision = (state.revision || 0) + 1;
+      window.parent.postMessage({
+        isStreamlitMessage: true,
+        type: "streamlit:setComponentValue",
+        value: state,
+        dataType: "json"
+      }, "*");
+    }
+    function progress() {
+      return `<div class="step">Step ${state.stage} of 3</div>
+        <div class="progress">${[1,2,3].map(n =>
+          `<span class="${n <= state.stage ? "active" : ""}"></span>`).join("")}</div>`;
+    }
+    function map() {
+      return `<div class="map" aria-label="Illustrative map, not a live route">
+        <svg viewBox="0 0 360 105" role="img">
+          <rect width="360" height="105" fill="#f1f1ed"/>
+          <path d="M-10 78 C60 56 105 93 170 64 S280 42 370 65" fill="none" stroke="#fff" stroke-width="15"/>
+          <path d="M-10 22 C55 42 106 18 174 38 S280 74 370 31" fill="none" stroke="#fff" stroke-width="12"/>
+          <path d="M68 -8 C90 28 76 61 104 116 M221 -8 C194 27 225 66 202 116 M310 -8 C291 25 312 76 286 116" fill="none" stroke="#fff" stroke-width="9"/>
+          <path d="M-10 78 C60 56 105 93 170 64 S280 42 370 65" fill="none" stroke="#d7d7d2" stroke-width="1"/>
+          <circle cx="105" cy="63" r="8" fill="#fff" stroke="#111" stroke-width="3"/>
+          <rect x="251" y="36" width="13" height="13" fill="#111"/>
+          <path d="M113 61 Q174 29 251 42" fill="none" stroke="#555" stroke-width="2" stroke-dasharray="4 5"/>
+        </svg></div><div class="disclaimer">Illustrative map · not a live route</div>`;
+    }
+    function routeFields() {
+      const zones = Array.isArray(args.zones) ? args.zones : [];
+      return `<div class="route">
+        <div class="route-rail"><span class="dot"></span><span class="rail"></span><span class="dot destination"></span></div>
+        <div class="fields">
+          <div><label for="pickup">Pickup</label><select id="pickup">${zones.map(zone =>
+            `<option ${zone === state.pickup ? "selected" : ""}>${escapeHtml(zone)}</option>`).join("")}</select></div>
+          <div><label for="destination">Destination</label><input id="destination" value="${escapeHtml(state.destination)}"></div>
+        </div></div>`;
+    }
+    function render() {
+      const zones = Array.isArray(args.zones) ? args.zones : [];
+      if (!state.pickup && zones.length) state.pickup = zones[0];
+      let html = progress();
+
+      if (state.stage === 1) {
+        html += `<h1>Where to?</h1>${map()}${routeFields()}
+          <div class="choices">
+            <button class="choice ${state.timing === "Ride now" ? "selected" : ""}" data-timing="Ride now">
+              <strong>Ride now</strong><small>Ready when you are</small>
+            </button>
+            <button class="choice ${state.timing === "Plan a future ride" ? "selected" : ""}" data-timing="Plan a future ride">
+              <strong>Plan a ride</strong><small>Choose a future pickup</small>
+            </button>
+          </div>
+          <button class="btn" id="continue">Continue</button>`;
+      } else if (state.stage === 2) {
+        html += `<h1>Heading out later?</h1>
+          <p>Planning ahead may help make your pickup more predictable. Review available pickup times and pricing before booking.</p>
+          ${map()}
+          <div class="fields">
+            <div><label for="pickup-date">Pickup date</label><input id="pickup-date" type="date"></div>
+            <div><label for="pickup-time">Pickup time</label><input id="pickup-time" type="time"></div>
+          </div>
+          <div class="fare-card"><strong>${escapeHtml(state.pickup)}</strong>
+            <span class="muted">Illustrative fare: $32–$38 · planning estimate only</span></div>
+          <div class="disclaimer">No guarantee of shorter wait, driver availability or savings.</div>
+          <button class="btn" id="schedule">Schedule a ride</button>
+          <button class="btn secondary" id="ride-now">Ride now</button>`;
+      } else {
+        const scheduled = state.action === "scheduled";
+        const date = state.date || "";
+        const time = state.time || "";
+        html += `<div class="confirmation">${scheduled ? "✓" : "→"}</div>
+          <h1>${scheduled ? "Ride scheduled" : "Ride now"}</h1>
+          <div class="fare-card"><strong>${escapeHtml(state.pickup)} → ${escapeHtml(state.destination)}</strong>
+            <span class="muted">${scheduled
+              ? `${escapeHtml(date)} at ${escapeHtml(time)}`
+              : "Existing ride request flow remains available."}</span></div>
+          <div class="disclaimer">${scheduled
+            ? "Simulated confirmation. This does not reserve a real ride."
+            : "Simulated request. No real ride or payment is created."}</div>
+          <button class="btn" id="reset">Explore again</button>`;
+      }
+
+      html += `<div class="disclaimer footer-note">Interactive concept · no live route, ride request or payment.</div>`;
+      app.innerHTML = html;
+      bind();
+      resize();
+    }
+    function bind() {
+      const pickup = document.getElementById("pickup");
+      if (pickup) pickup.addEventListener("change", event => {
+        state.pickup = event.target.value;
+        tellHost();
+        render();
+      });
+      const destination = document.getElementById("destination");
+      if (destination) destination.addEventListener("input", event => state.destination = event.target.value);
+      document.querySelectorAll("[data-timing]").forEach(button => button.addEventListener("click", () => {
+        state.timing = button.dataset.timing;
+        render();
+      }));
+      const date = document.getElementById("pickup-date");
+      if (date) {
+        const tomorrowDate = new Date();
+        tomorrowDate.setDate(tomorrowDate.getDate() + 1);
+        const tomorrow = [
+          tomorrowDate.getFullYear(),
+          String(tomorrowDate.getMonth() + 1).padStart(2, "0"),
+          String(tomorrowDate.getDate()).padStart(2, "0")
+        ].join("-");
+        date.min = tomorrow;
+        date.value = state.date || tomorrow;
+        date.addEventListener("change", event => state.date = event.target.value);
+      }
+      const time = document.getElementById("pickup-time");
+      if (time) {
+        time.value = state.time || "17:00";
+        time.addEventListener("change", event => state.time = event.target.value);
+      }
+      document.getElementById("continue")?.addEventListener("click", () => {
+        state.stage = 2; tellHost(); render();
+      });
+      document.getElementById("schedule")?.addEventListener("click", () => {
+        state.action = "scheduled"; state.stage = 3; tellHost(); render();
+      });
+      document.getElementById("ride-now")?.addEventListener("click", () => {
+        state.action = "now"; state.stage = 3; tellHost(); render();
+      });
+      document.getElementById("reset")?.addEventListener("click", () => {
+        state = {...defaults, pickup: (args.zones || [])[0] || ""};
+        tellHost(); render();
+      });
+    }
+    function resize() {
+      window.parent.postMessage({
+        isStreamlitMessage: true,
+        type: "streamlit:setFrameHeight",
+        height: document.documentElement.scrollHeight
+      }, "*");
+    }
+    window.addEventListener("message", event => {
+      const message = event.data;
+      if (!message || message.type !== "streamlit:render") return;
+      args = message.args || {};
+      const incoming = {...defaults, ...(args.state || {})};
+      if (!state.revision || incoming.revision >= state.revision) state = incoming;
+      render();
+    });
+    window.parent.postMessage({
+      isStreamlitMessage: true,
+      type: "streamlit:componentReady",
+      apiVersion: 1
+    }, "*");
+  </script>
+</body>
+</html>

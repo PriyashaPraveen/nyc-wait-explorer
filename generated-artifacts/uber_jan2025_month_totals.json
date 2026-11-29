@@ -1,0 +1,7 @@
+{
+  "month": "2025-01",
+  "source": "https://d37ci6vzurychx.cloudfront.net/trip-data/fhvhv_tripdata_2025-01.parquet",
+  "eligible_uber_rows": 15356455,
+  "total_cleaned_uber_trips": 15177101,
+  "cleaning": "HV0003, non-null arrival, rider wait inclusive 0\u201360 minutes"
+}

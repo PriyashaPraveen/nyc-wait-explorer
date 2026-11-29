@@ -1,197 +1,193 @@
 # NYC Ride-Hail Wait Time Explorer
 
-A six-page **Python + Streamlit + Plotly** app for a PM case study about long
-pickup waits on completed Uber trips in NYC, using January 2025 TLC data.
+Pickup reliability is not captured by a citywide wait average: this case study analyzes 988,238 cleaned completed Uber trips from January 2025 NYC Taxi and Limousine Commission (TLC) records to find where long waits concentrate. It turns those observed patterns into a testable, choice-preserving scheduled-ride nudge and an experiment plan; cancellations, live supply, and causal impact are not observed in these data.
 
-## Run
+![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
+![Streamlit](https://img.shields.io/badge/Streamlit-1.45%2B-FF4B4B?logo=streamlit&logoColor=white)
+![Plotly](https://img.shields.io/badge/Plotly-6%2B-3F4F75?logo=plotly&logoColor=white)
+![NYC TLC data](https://img.shields.io/badge/Data-NYC_TLC-222222)
 
-Requires Python 3.11 or newer.
+**Live application:** _Pending deployment_ · **Portfolio:** _Add portfolio link_
 
-```sh
-pip install -r requirements.txt
-streamlit run app.py --server.address 0.0.0.0 --server.port 5000
-```
+## 2. Project at a glance
 
-In Replit, run the **NYC Ride-Hail Wait Time Explorer** workflow. Its assigned
-port is supplied automatically. No account, API key, or database is required.
-The Python app is the running product; the unused TypeScript files in the
-artifact directory are scaffolding, not a separate implementation.
+| January 2025 sample metric | Observed value |
+|---|---:|
+| Cleaned completed Uber trips analyzed | **988,238** |
+| Median request-to-driver-arrival wait | **2.8 min** |
+| Trips with wait strictly greater than 8 minutes | **7.5%** |
+| Highest eligible non-airport zone | **Far Rockaway: 24.3%**, or **3.58×** the 6.8% trip-weighted non-airport baseline |
 
-### Background file watching
+These are descriptive sample statistics, not live service predictions. The app recomputes its metrics from the loaded dataset. See [methodology and definitions](docs/METHODOLOGY.md).
 
-The managed Preview command uses Streamlit's polling watcher for the app and
-its imported Python source files. It excludes generated data, Python and Node
-dependencies, bytecode caches, and unrelated workspace scaffolding. Streamlit's
-event-based watcher recursively watches the parent directory even for a single
-source file; folder exclusions alone do not prevent that recursive inotify load.
-Polling avoids it while preserving source-change detection in Preview.
+## 3. Product problem
 
-The production command disables file watching entirely: deployed code does not
-need hot reload. Neither setting changes data loading, caching, or the analysis.
-These options are startup flags in the artifact configuration, not `st.set_option`
-calls in `app.py`, so they apply before any watcher starts and work from both
-Preview's artifact directory and production's project root.
+A rider's wait for a driver to arrive is a core part of pickup reliability. A citywide median can look modest while a smaller set of places and times has a much higher share of long waits. A blanket intervention may add friction or cost where the problem is not present; a focused pilot can preserve choice while testing whether a targeted response helps.
 
-To check the watcher configuration with the installed Streamlit version:
+The observed data identifies completed-trip wait patterns. It does **not** show why those waits occurred. Thin driver supply is one possible explanation, but the records do not contain live driver availability, demand, app-quoted ETAs, or observed cancellations. The product proposal treats supply constraints as a hypothesis to investigate, not a finding.
 
-```sh
-python -m unittest discover -s tests -p 'test_streamlit_watching.py' -v
-```
+## 4. Product discovery and analytical approach
 
-### Publishing configuration regression check
+The analysis follows the path from problem sizing to a testable product decision:
 
-Run from the project root (Python 3.11+, no extra test dependencies):
+1. Establish the overall request-to-driver-arrival wait distribution.
+2. Locate geographic and day/hour hotspots, masking sparse cells.
+3. Compare airport and non-airport pickups and other rider/trip segments.
+4. Examine arrival-to-pickup delay as a separate source of rider-side friction.
+5. Prioritize eligible high-risk non-airport zones and zone-hour windows.
+6. Size an illustrative opportunity under explicit assumptions.
+7. Propose a contextual scheduled-ride nudge and a cluster-based experiment.
 
-```sh
-python -m unittest discover -s tests -p 'test_artifact_paths.py' -v
-```
+Airport pickups are separated because airport trips have a markedly different observed wait profile and operating context. Minimum sample thresholds reduce the chance of ranking groups from a handful of trips. The Hotspots holiday control excludes January 1 by default and also controls the Recommendation page's zone-hour analysis; it does not change the separate zone table. Exact filters and thresholds are documented in [Methodology](docs/METHODOLOGY.md).
 
-This reads the actual artifact TOML and checks production paths from the project
-root, Preview paths from the artifact directory, and pip's project-local install
-target against the Python version in `.replit`. It does not install packages,
-start Streamlit, download data, or publish. Negative cases also verify that
-swapped working-directory paths and unsafe installation settings are rejected.
+## 5. Key findings
 
-The same command checks `.replitignore` against the five required release files:
-`app.py`, `ride_data.py`, `ride_pages.py`, `ride_charts.py`, and `requirements.txt`.
-Each must exist and remain included, while representative files directly inside
-and nested under `generated-artifacts/raw/` must remain excluded. Offline fixtures
-cover accidental broad exclusions, rule ordering, negation, and directory
-boundaries. The lightweight rule matcher supports the ignore syntax used here
-(including `*`, `?`, and whole-directory `**` patterns); unfamiliar syntax fails
-explicitly rather than silently passing. This checks packaging policy, not an
-actual published image, and never scans or opens the raw-data directory.
+All figures below are calculated from the bundled January sample. Long wait means **more than** 8 minutes.
 
-### Offline Python runtime smoke check
+| Eligible non-airport pickup zone | Trips | Wait >8 min | Multiple of non-airport baseline |
+|---|---:|---:|---:|
+| Far Rockaway | 2,390 | **24.3%** | **3.58×** |
+| Rosedale | 2,074 | **17.0%** | **2.50×** |
+| Saint George/New Brighton | 2,069 | **15.9%** | **2.35×** |
 
-Run this separately with the same project `python` used to launch Streamlit:
+The trip-weighted non-airport baseline is **6.8% across 951,802 trips**. These zones meet the 2,000-trip eligibility threshold; their percentages describe this sample, not the experience of every rider in those neighborhoods.
 
-```sh
-python -m unittest discover -s tests -p 'test_runtime_imports.py' -v
-```
+- **Airport context differs:** 36,436 sampled trips were airport pickups (3.7%). Their median wait was **5.4 minutes** and **25.9%** waited over 8 minutes, versus a **2.75-minute** median and **6.8%** long-wait share for non-airport trips. Including airports can materially change broad comparisons; this difference does not establish a cause.
+- **Risk also varies by time:** with January 1 excluded, the highest eligible non-airport zone-hour cell was **Times Sq/Theatre District, Thursday 21:00–22:00**: **39.2%** long waits across 263 sampled trips. This is a historical candidate for study, not a forecast.
+- **Arrival-to-pickup friction is distinct:** the median delay from driver arrival to trip pickup was **0.75 minutes** for valid non-airport records. This is small relative to the request-to-arrival wait, but descriptive data cannot identify the cause of the earlier wait.
+- **Overall averages hide the tail:** the sample-wide median was 2.8 minutes while 7.5% of trips exceeded 8 minutes. The median alone would not reveal the highest-risk eligible locations.
 
-Unlike the publishing configuration check, this imports the installed Streamlit,
-pandas, NumPy, PyArrow (including compute and Parquet), Plotly, requests, and
-filelock packages. It also imports the safe local modules `ride_data`,
-`ride_charts`, and `ride_pages`, but never runs `app.py` or calls data preparation.
-Each import group runs in a fresh subprocess using `sys.executable`, the inherited
-project library paths, and a 45-second timeout. Successful imports report their
-versions where available; failures report the module, interpreter, exit code,
-and original error, including missing-package and binary-compatibility errors.
-The command exits nonzero on failure and continues checking the other groups.
+## 6. Product recommendation
 
-The check blocks network/server access and dataset-cache file access, disables
-bytecode writes, and does not install packages, read/download TLC data, start
-Streamlit, or publish. It needs only the standard library as its test runner,
-so missing app dependencies are reported as test failures rather than preventing
-test discovery. It verifies importability, not chart rendering or full runtime
-API/version compatibility.
+Test a **contextual nudge to consider scheduling** when a rider plans a future trip from a selected high-risk non-airport pilot zone and eligible time window.
 
-### First run and caching
+- **Customer:** riders who already express intent to travel later in an eligible pilot area.
+- **Trigger and eligibility:** a future-ride planning interaction in a pre-registered non-airport zone-hour cluster. The pilot should use validated product eligibility rules and live operational safeguards; historical wait shares are not rider-facing predictions.
+- **Pain point:** uncertainty when planning a pickup in a place and time with elevated historical long-wait exposure.
+- **Experience:** show an optional scheduling choice with timing and pricing information, while keeping “Ride now” equally clear.
+- **Customer value:** more planning flexibility and a chance to review options before requesting a ride. No shorter wait, available driver, or savings is promised.
+- **Potential business value:** if an experiment supports the hypothesis, improved completed-trip performance and marketplace reliability may follow.
+- **Why test this first:** a reversible, targeted nudge is a lower-cost learning step than citywide incentives. Consider targeted driver incentives next only if rider adoption is adequate but fulfillment or wait outcomes remain weak, and separate operational data supports a supply-capacity constraint.
 
-The app downloads the full monthly Parquet file and zone CSV. Allow several
-minutes and roughly 1 GB of free disk space for the raw file, cache, and
-temporary files. Network access is needed on the first run. Errors are shown
-explicitly; there is no fake/demo fallback. Optionally prepare before starting:
+Scheduled rides are an established product concept; this is a proposed contextual intervention, not a claim that scheduling is new or that this is an existing Uber feature.
 
-```sh
-python ride_data.py
-```
+## 7. Interactive product prototype
 
-Data is stored under `generated-artifacts/`:
+The Recommendation page includes **“Proposed rider experience — interactive concept.”** The local prototype lets a reviewer:
 
-- `raw/`: source Parquet and taxi zone CSV (excluded from Git and publishing).
-- `uber_jan2025_v1.parquet`: cleaned local sample (excluded from Git).
-- `uber_jan2025_v1.json`: preparation counts and source provenance.
-- `uber_jan2025_month_totals.json`: full cleaned-month population counted before
-  sampling (or backfilled from the raw file without modifying an existing sample).
+1. Choose among the three highest-risk eligible non-airport pickup zones, edit an illustrative destination, and choose “Ride now” or a future ride.
+2. Review the “Heading out later?” nudge, select a date and time, and see clearly labeled illustrative fare information.
+3. Simulate either a scheduled-ride confirmation or a ride-now confirmation, then reset to explore again.
 
-The cleaned cache can be bundled when publishing; if absent, it is rebuilt
-on first visit. Downloads use retries, atomic completion, and an interprocess
-lock. Streamlit shares the cached frame across sessions; pages do not mutate it.
-Delete the two `uber_jan2025_v1` files and restart the app to regenerate the
-cleaned cache. Deleting `raw/` additionally forces a fresh source download.
+Pickup changes also update the adjacent historical zone KPI cards. Those historical values stay outside the rider interface and are not predictions. All interactions are local: the concept does not request a real ride, contact a ride-hailing API, reserve a driver, or process payment.
 
-## Data and definitions
+**Visual preview:** screenshots have not been captured into this repository. Add actual reviewed screenshots here when available; no image links are fabricated.
 
-Sources:
+## 8. Business opportunity sizing
 
-- https://d37ci6vzurychx.cloudfront.net/trip-data/fhvhv_tripdata_2025-01.parquet
-- https://d37ci6vzurychx.cloudfront.net/misc/taxi_zone_lookup.csv
+Opportunity Sizing is an interactive scenario model, not an estimate of measured cancellations or revenue loss. Reviewers can change the pickup scope (non-airport is the default), wait threshold, hypothetical cancellation rate, and assumed recovery rate. A sensitivity table compares wait thresholds of **5, 8, 10, and 12 minutes** with cancellation assumptions of **10%, 25%, and 40%**, across illustrative recovery assumptions.
 
-PyArrow reads only `hvfhs_license_num`, `request_datetime`,
-`on_scene_datetime`, `pickup_datetime`, `PULocationID`, `DOLocationID`,
-`trip_miles`, and `base_passenger_fare`. A first count pass projects only
-license, request, and driver-arrival timestamps to count eligible and cleaned
-monthly populations. A second pass selects the sample
-without loading the full month into memory.
+The page applies these assumptions to completed trips, then shows a January-only extrapolation using the cleaned monthly total. It labels gross base-fare exposure separately: this is **not** Uber revenue, profit, take-rate revenue, or an observed financial loss. See the [methodology](docs/METHODOLOGY.md) for formulas and denominator details.
 
-1. Keep Uber (`HV0003`) and non-null driver-arrival timestamps.
-2. Uniformly sample 1,000,000 rows **without replacement**, seed 42.
-3. Compute rider wait, then remove missing, negative, or >60-minute waits.
-   Therefore, the final analyzed count may be below 1,000,000.
-4. Join pickup borough and zone via `PULocationID`; retain unknown zones.
+## 9. Experiment design
 
-Definitions:
+| Element | Proposed design |
+|---|---|
+| Hypothesis | A contextual scheduling nudge in eligible high-risk clusters may improve completed trips per eligible rider intent without material guardrail harm. |
+| Target population | Future-trip intents in pre-registered eligible non-airport zone-hour clusters. |
+| Treatment | Contextual nudge with transparent timing and pricing information and a clear ride-now alternative. |
+| Control | Existing ride-request experience. |
+| Randomization | Matched geographic clusters assigned to treatment or control for the same calendar period; use boundary buffers and monitor cross-zone driver movement. |
+| Primary success metric | Incremental completed trips per eligible rider intent over a pre-registered horizon; count scheduled and immediate outcomes once per original intent. |
+| Supporting metrics | Scheduled-ride fulfillment, actual p50/p90 waits, cancellations from request logs, and rider experience. |
+| Guardrails | Rider pricing, driver earnings and utilization, support contacts, adjacent-zone spillovers, accessibility, and borough equity. |
+| Decision criteria | Expand only if intent-to-treat, cluster-robust analysis supports improvement in the primary metric and no material guardrail harm. Set the power-based horizon and threshold before launch. |
 
-- Rider wait = `(on_scene_datetime − request_datetime)` / 60 seconds.
-- Pickup delay = `(pickup_datetime − on_scene_datetime)` / 60 seconds.
-  Negative/missing pickup delays are excluded from the friction page only;
-  their count is disclosed. Positive outliers remain; medians are used.
-- Hour/day come from request time, in NYC local time as recorded by TLC.
-- Airport means **pickup** at Newark (1), JFK (132), or LaGuardia (138).
-- Weekend night means Friday/Saturday 20:00–24:00, plus Saturday/Sunday
-  00:00–04:00. Friday before 04:00 is not a Friday-night session.
-- Distance: short 0–3 miles, medium >3–10, long >10; missing/negative is unknown.
-- Long wait is strictly **greater than** 8 minutes, not greater-than-or-equal.
-- Zone rankings require 2,000 cleaned sampled trips per zone within the
-  borough selection. Recommendation candidate windows require 100 trips.
-- Hotspots excludes Jan 1 by default; the checkbox also controls Recommendation
-  zone-hour windows. Heatmap cells require 200 trips. Airport table filtering
-  is separate from the holiday filter. The friction heatmap omits Unknown borough.
+Comparing riders who choose to schedule with those who do not would introduce selection bias. Because treatment and control can share drivers, marketplace spillovers are also possible. Assign and analyze by original eligible intent at cluster level, use boundary buffers, and track movement across adjacent areas. No statistically justified duration, MDE, or numeric success threshold has been established.
 
-## Pages
+## 10. Application walkthrough
 
-1. **Overview**: trip count, median wait, long-wait share, average base fare,
-   histogram, and completed-trip/proxy limitations.
-2. **Hotspots**: borough-filtered hour/day heatmap, top 15 qualified zones,
-   downloadable hotspot table.
-3. **Segments**: airport, borough, time-context, and distance comparisons.
-4. **Rider friction**: median arrival-to-pickup delay by hour and borough.
-5. **Opportunity sizing**: assumption sliders and auditable scenario math.
-6. **Recommendation**: live findings, scheduled-ride nudge, alternatives,
-   metrics, guardrails, and a geo-cluster experiment design.
+| Page | Product or business question |
+|---|---|
+| Overview | How large is the wait-time tail, and what can completed-trip data tell us? |
+| Hotspots | Which borough, day, hour, and pickup zones have persistent long waits? |
+| Segments | How do airport status, borough, time context, and trip length relate to long waits? |
+| Rider friction | How much time passes between driver arrival and trip pickup? |
+| Opportunity sizing | How sensitive is an explicitly hypothetical scenario to scope and assumptions? |
+| Recommendation | Which pilot opportunity is worth testing, and how could the rider experience work? |
 
-All charts are aggregated Plotly figures with a one-line takeaway.
+### Visual preview
 
-## Opportunity-sizing formulas
+| Screen | Preview |
+|---|---|
+| Overview | _Screenshot pending_ |
+| Hotspots | _Screenshot pending_ |
+| Segments | _Screenshot pending_ |
+| Rider friction | _Screenshot pending_ |
+| Opportunity sizing | _Screenshot pending_ |
+| Recommendation and prototype | _Screenshot pending_ |
 
-For threshold `t`, cancellation assumption `c`, recovery assumption `r`:
+## 11. Technical implementation
+
+**Stack:** Python, Streamlit, pandas, NumPy, PyArrow, Plotly, Requests, and FileLock. The browser prototype is a local HTML/CSS/JavaScript Streamlit component; no map service or API key is used.
+
+The data pipeline reads the January TLC Parquet in batches, selects a reproducible 1,000,000-row Uber sample (seed 42), derives wait and pickup features, joins the official zone lookup, and writes the cleaned Parquet plus metadata. The cleaned sample contains 988,238 rows after wait-quality filtering. Streamlit caches the read-only DataFrame per process; bounded caches reuse filtered summaries and avoid hashing the full DataFrame on each rerun.
+
+The latest full local test run passed **60 tests with 0 failures**. A separate clean, asset-only local simulation loaded all six pages and exercised 27 native filter states with downloads blocked. These checks are not a Community Cloud deployment or browser-visual verification.
 
 ```text
-affected = count(cleaned sample rider_wait_min > t)
-hypothetical lost completions = affected × c / (1 − c), where 0 ≤ c < 1
-revenue at risk = hypothetical lost completions × affected-trip average base fare
-recoverable completions = hypothetical lost completions × r
-recoverable base-fare value = recoverable completions × affected-trip average base fare
-monthly scaling factor = full cleaned-month population / cleaned sample size
-full-month results = sample results × monthly scaling factor
+.
+├── app.py
+├── ride_data.py
+├── ride_analysis.py
+├── ride_charts.py
+├── ride_pages.py
+├── components/ride_nudge/index.html
+├── generated-artifacts/          # processed sample + two JSON sidecars
+├── .streamlit/config.toml
+├── requirements.txt
+├── tests/
+└── docs/
+    ├── METHODOLOGY.md
+    ├── DEVELOPMENT.md
+    └── DEPLOYMENT.md
 ```
 
-These are **scenario assumptions, not measured cancellations**. All input
-records actually completed. The second results row is a one-month extrapolation
-to the January 2025 cleaned Uber population, assuming the sample's rates and
-affected-trip fares are representative. It is not a forecast for other months.
-Gross base passenger fare is not Uber net revenue, take rate, or profit.
-Comparisons are descriptive, subject to selection bias and confounding.
-Recommendation windows are historical candidates, not an ETA prediction model.
+For data definitions and calculations, see [Methodology](docs/METHODOLOGY.md); for setup and tests, see [Development](docs/DEVELOPMENT.md); for production assets and deployment status, see [Deployment](docs/DEPLOYMENT.md).
 
-## Code
+## 12. Running locally
 
-- `app.py`: entry point, navigation, loading/error states.
-- `ride_data.py`: downloading, reproducible sampling, derivation, disk cache.
-- `ride_charts.py`: compact Plotly figures.
-- `ride_pages.py`: six page implementations.
-- `ride_analysis.py`: holiday filtering, minimum-count heatmap cells, computed
-  takeaways, and the completed-trip opportunity formula.
-- `requirements.txt`: Python dependencies.
+Normal startup uses the bundled processed assets and does not download the raw TLC file:
+
+```sh
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+python -m streamlit run app.py
+```
+
+Streamlit opens on `http://localhost:8501`. The checked-in configuration disables file watching, so restart the process after editing Python files. The application requires no secrets, database, or external service credentials.
+
+To reproduce the sample from TLC sources rather than use the bundled assets, first remove the local processed sample and metadata, then run `python ride_data.py`. The preparation script downloads the January source Parquet and taxi-zone lookup only when they are not already cached, applies the documented sampling and cleaning rules, and writes the processed artifacts. Normal startup does not need this step. See [Development](docs/DEVELOPMENT.md) and [Deployment](docs/DEPLOYMENT.md) for details.
+
+## 13. Limitations and future work
+
+- **Completed-trip survivorship bias:** trips that never completed, including riders who may have abandoned or switched services, are absent.
+- **No observed cancellations:** cancellation assumptions in the scenario model are illustrative, not measured.
+- **No live marketplace state:** the data has no live driver availability, contemporaneous demand, or app-quoted ETA.
+- **Descriptive, not causal:** geography, trip mix, demand, and other factors may explain observed differences.
+- **One historical month:** January 2025 includes winter conditions and a holiday; it does not establish year-round behavior.
+- **Assumption-dependent sizing:** monthly figures extrapolate sample rates to the cleaned monthly population; they are not forecasts.
+- **Unvalidated intervention:** scheduling’s effect on reliability, fulfillment, and completed trips has not been tested.
+
+The next meaningful step is a powered, privacy-aware pilot using eligible rider-intent, cancellation, fulfillment, actual-wait, pricing, and driver-outcome data, with cluster-level analysis and pre-registered guardrails.
+
+## 14. Data sources and disclaimer
+
+- [NYC TLC For-Hire Vehicle Trip Records — January 2025 Parquet](https://d37ci6vzurychx.cloudfront.net/trip-data/fhvhv_tripdata_2025-01.parquet)
+- [NYC TLC Taxi Zone Lookup](https://d37ci6vzurychx.cloudfront.net/misc/taxi_zone_lookup.csv)
+
+The sample uses Uber (`HV0003`) records with a non-null driver-arrival timestamp, sampled uniformly without replacement with seed 42. The final analysis retains waits from 0 through 60 minutes inclusive. See [Methodology](docs/METHODOLOGY.md) for the full, reproducible definition.
+
+This is an independent educational and product-management portfolio case study. It is not affiliated with, endorsed by, or commissioned by Uber or the NYC Taxi and Limousine Commission.

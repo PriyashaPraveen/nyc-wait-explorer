@@ -204,6 +204,21 @@ class ArtifactPathTests(unittest.TestCase):
 
 
 class ReleasePackageTests(unittest.TestCase):
+    def test_requirements_have_no_duplicate_entries(self):
+        requirements = [
+            line.strip().lower()
+            for line in (ROOT / "requirements.txt").read_text().splitlines()
+            if line.strip() and not line.lstrip().startswith("#")
+        ]
+        self.assertEqual(len(requirements), len(set(requirements)))
+
+    def test_deployment_config_has_no_secrets_or_file_watching(self):
+        config = ROOT / ".streamlit/config.toml"
+        self.assertTrue(config.is_file())
+        parsed = tomllib.loads(config.read_text())
+        self.assertEqual(parsed["server"]["fileWatcherType"], "none")
+        self.assertFalse(parsed["browser"]["gatherUsageStats"])
+
     def test_required_sources_exist_and_survive_publishing_exclusions(self):
         for name in REQUIRED_RELEASE_FILES:
             with self.subTest(file=name):

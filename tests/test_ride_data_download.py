@@ -7,6 +7,7 @@ from unittest.mock import MagicMock, Mock, patch
 
 from requests.exceptions import ChunkedEncodingError
 
+import ride_data
 from ride_data import download
 
 
@@ -80,3 +81,18 @@ class DownloadTests(unittest.TestCase):
         self.session_factory.assert_not_called()
         self.assertEqual(self.target.read_bytes(), payload)
         self.assertFalse(self.partial.exists())
+
+    def test_raw_source_cleanup_removes_only_source_files(self):
+        with TemporaryDirectory() as directory:
+            raw = Path(directory)
+            trips = raw / "fhvhv_tripdata_2025-01.parquet"
+            zones = raw / "taxi_zone_lookup.csv"
+            keep = raw / "README.txt"
+            trips.write_bytes(b"trips")
+            zones.write_bytes(b"zones")
+            keep.write_bytes(b"keep")
+            with patch.object(ride_data, "RAW", raw):
+                ride_data.remove_source_downloads()
+            self.assertFalse(trips.exists())
+            self.assertFalse(zones.exists())
+            self.assertTrue(keep.exists())

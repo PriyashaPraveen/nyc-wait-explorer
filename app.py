@@ -9,6 +9,40 @@ st.set_page_config(
     layout="wide", initial_sidebar_state="expanded",
 )
 
+st.markdown(
+    """
+    <style>
+    [data-testid="stAppViewContainer"] {
+        background: #FFFFFF;
+    }
+    [data-testid="stHeader"] {
+        background: rgba(255,255,255,.92);
+    }
+    [data-testid="stSidebar"] {
+        background: #F7F7F7;
+        border-right: 1px solid #ECECEC;
+    }
+    .stButton > button,
+    .stLinkButton > a {
+        border-radius: 999px;
+        min-height: 44px;
+    }
+    .stMetric {
+        background: #F7F7F7;
+        border-radius: 12px;
+        padding: 12px 14px;
+    }
+    [data-testid="stCaptionContainer"] {
+        color: #686868;
+    }
+    h1, h2, h3, p, label, span {
+        color: inherit;
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
 PAGES = {
     "Overview": ride_pages.overview,
     "Hotspots": ride_pages.hotspots,
@@ -31,7 +65,7 @@ with st.sidebar:
 
 @st.cache_resource(show_spinner=False)
 def get_data():
-    # Shared read-only frame: pages make copies before adding columns.
+    # One read-only frame per Streamlit process: pages make copies before adding columns.
     return load()
 
 

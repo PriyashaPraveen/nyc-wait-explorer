@@ -1,0 +1,11 @@
+{
+  "source": "https://d37ci6vzurychx.cloudfront.net/trip-data/fhvhv_tripdata_2025-01.parquet",
+  "zone_source": "https://d37ci6vzurychx.cloudfront.net/misc/taxi_zone_lookup.csv",
+  "seed": 42,
+  "source_rows": 20405666,
+  "eligible_uber_rows": 15356455,
+  "sampled_rows": 1000000,
+  "cleaned_rows": 988238,
+  "removed_wait_rows": 11762,
+  "invalid_pickup_delay_rows": 26
+}

@@ -67,11 +67,23 @@ def count_population(parquet):
         batch_size=250_000,
         columns=["hvfhs_license_num", "on_scene_datetime", "request_datetime"],
     ):
-        frame = pa.Table.from_batches([batch]).filter(eligible(batch)).to_pandas()
-        eligible_count += len(frame)
-        waits = (frame.on_scene_datetime - frame.request_datetime).dt.total_seconds() / 60
-        cleaned_count += int(waits.between(0, 60).sum())
+        table = pa.Table.from_batches([batch]).filter(eligible(batch))
+        eligible_count += table.num_rows
+        frame = table.select(["request_datetime", "on_scene_datetime"]).to_pandas()
+        waits = (
+            frame.on_scene_datetime - frame.request_datetime
+        ).dt.total_seconds() / 60
+        cleaned_count += int(waits.between(0, 60, inclusive="both").sum())
     return eligible_count, cleaned_count
+
+
+def remove_source_downloads():
+    """Release first-run disk space after the cache and metadata are durable."""
+    for path in (
+        RAW / "fhvhv_tripdata_2025-01.parquet",
+        RAW / "taxi_zone_lookup.csv",
+    ):
+        path.unlink(missing_ok=True)
 
 
 def save_month_totals(eligible_count, cleaned_count):
@@ -179,6 +191,7 @@ def prepare(progress=print):
         tmp_meta = META.with_suffix(".tmp.json")
         tmp_meta.write_text(json.dumps(metadata, indent=2))
         tmp_meta.replace(META)
+        remove_source_downloads()
         progress(f"Ready: {len(cleaned):,} cleaned completed Uber trips.")
 
 
